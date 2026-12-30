@@ -1,0 +1,33 @@
+<resources>
+    <string name="app_name">ChronoLock</string>
+
+    <!-- Accessibility & Notification Metadata -->
+    <string name="accessibility_service_label">ChronoLock App Blocker</string>
+    <string name="accessibility_service_description">Pauses distracting social media apps during your study timer and gently brings you back to your session. ChronoLock never reads screen content, messages, or keystrokes.</string>
+    <string name="notification_channel_timer_name">Study Timer</string>
+    <string name="notification_channel_timer_desc">Live countdown while you are studying.</string>
+    <string name="notification_channel_alert_name">Session Reminders</string>
+    <string name="notification_channel_alert_desc">Gentle alerts when a focus session or break finishes.</string>
+    <string name="notification_channel_shield_name">Blocked App Notices</string>
+    <string name="notification_channel_shield_desc">Friendly reminders when a paused app is opened during focus time.</string>
+
+    <!-- Navigation Labels -->
+    <string name="nav_focus">Focus</string>
+    <string name="nav_blocker">Apps</string>
+    <string name="nav_leaderboard">Ranks</string>
+    <string name="nav_log">Progress</string>
+
+    <!-- Common Actions -->
+    <string name="action_start_session">Start Studying</string>
+    <string name="action_start_break">Start Break</string>
+    <string name="action_emergency_exit">End Early</string>
+
+    <!-- Emergency Exit -->
+    <string name="emergency_exit_title">End session early?</string>
+
+    <!-- Lock Shield -->
+    <string name="shield_badge">Focus Time Active</string>
+    <string name="shield_app_locked">%1$s is paused for now</string>
+    <string name="shield_unlocks_at">Opens again at %1$s</string>
+    <string name="shield_motivation">You can check this right after your timer finishes. Keep going—you have got this!</string>
+</resources>

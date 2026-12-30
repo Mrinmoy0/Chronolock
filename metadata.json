@@ -1,0 +1,6 @@
+{
+  "name": "ChronoLock",
+  "description": "Strict punctual Pomodoro study timer and social media app blocker that locks distractions until sessions complete.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,366 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all access by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidIntRange(value, minVal, maxVal) {
+      return value is int && value >= minVal && value <= maxVal;
+    }
+
+    function isValidLeaderboardEntry(data, userId) {
+      return data.keys().hasAll([
+               'userId',
+               'displayName',
+               'avatarInitials',
+               'avatarColorIndex',
+               'totalFocusMinutes',
+               'weekFocusMinutes',
+               'todayFocusMinutes',
+               'completedSessions',
+               'currentStreakDays',
+               'punctualityScore',
+               'distractionsBlocked',
+               'listed',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId',
+               'displayName',
+               'avatarInitials',
+               'avatarColorIndex',
+               'totalFocusMinutes',
+               'weekFocusMinutes',
+               'todayFocusMinutes',
+               'completedSessions',
+               'currentStreakDays',
+               'punctualityScore',
+               'distractionsBlocked',
+               'totalFineRs',
+               'listed',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             data.avatarInitials is string && data.avatarInitials.size() >= 1 && data.avatarInitials.size() <= 2 &&
+             isValidIntRange(data.avatarColorIndex, 0, 7) &&
+             isValidIntRange(data.totalFocusMinutes, 0, 1000000) &&
+             isValidIntRange(data.weekFocusMinutes, 0, 100000) &&
+             isValidIntRange(data.todayFocusMinutes, 0, 1440) &&
+             isValidIntRange(data.completedSessions, 0, 100000) &&
+             isValidIntRange(data.currentStreakDays, 0, 3650) &&
+             isValidIntRange(data.punctualityScore, 0, 100) &&
+             isValidIntRange(data.distractionsBlocked, 0, 1000000) &&
+             (!('totalFineRs' in data) || isValidIntRange(data.totalFineRs, 0, 10000000)) &&
+             data.listed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSessionRecord(data, userId) {
+      return data.keys().hasAll([
+               'userId',
+               'startEpochMs',
+               'plannedEndEpochMs',
+               'actualEndEpochMs',
+               'plannedMinutes',
+               'completedMinutes',
+               'strictnessName',
+               'statusName',
+               'blockedAttempts',
+               'roundNumber',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId',
+               'startEpochMs',
+               'plannedEndEpochMs',
+               'actualEndEpochMs',
+               'plannedMinutes',
+               'completedMinutes',
+               'strictnessName',
+               'statusName',
+               'blockedAttempts',
+               'roundNumber',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == userId &&
+             isValidIntRange(data.startEpochMs, 0, 4102444800000) &&
+             isValidIntRange(data.plannedEndEpochMs, 0, 4102444800000) &&
+             isValidIntRange(data.actualEndEpochMs, 0, 4102444800000) &&
+             isValidIntRange(data.plannedMinutes, 0, 180) &&
+             isValidIntRange(data.completedMinutes, 0, 180) &&
+             data.strictnessName in ['STANDARD', 'STRICT', 'IRONCLAD'] &&
+             data.statusName in ['COMPLETED', 'BROKEN'] &&
+             isValidIntRange(data.blockedAttempts, 0, 100000) &&
+             isValidIntRange(data.roundNumber, 1, 100) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidProgressMeta(data, userId) {
+      return data.keys().hasAll([
+               'userId',
+               'totalFineRs',
+               'earlyStopFineRs',
+               'appPassFineRs',
+               'dailyGoalMinutes',
+               'totalDistractionsBlocked',
+               'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId',
+               'totalFineRs',
+               'earlyStopFineRs',
+               'appPassFineRs',
+               'dailyGoalMinutes',
+               'totalDistractionsBlocked',
+               'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == userId &&
+             isValidIntRange(data.totalFineRs, 0, 10000000) &&
+             isValidIntRange(data.earlyStopFineRs, 0, 10000000) &&
+             isValidIntRange(data.appPassFineRs, 0, 10000000) &&
+             isValidIntRange(data.dailyGoalMinutes, 30, 600) &&
+             isValidIntRange(data.totalDistractionsBlocked, 0, 1000000) &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /leaderboard_entries/{userId} {
+      // Single-document read: owner can read their own entry even if unlisted; others only if listed.
+      allow get: if isSignedIn() && isValidId(userId) && (
+        request.auth.uid == userId ||
+        (resource != null && existing().listed == true)
+      );
+
+      // List queries must explicitly filter listed == true (matching client query).
+      allow list: if isSignedIn() && existing().listed == true;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidLeaderboardEntry(incoming(), userId);
+
+      allow update: if isValidLeaderboardEntry(incoming(), userId) &&
+                       isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName',
+                         'avatarInitials',
+                         'avatarColorIndex',
+                         'totalFocusMinutes',
+                         'weekFocusMinutes',
+                         'todayFocusMinutes',
+                         'completedSessions',
+                         'currentStreakDays',
+                         'punctualityScore',
+                         'distractionsBlocked',
+                         'totalFineRs',
+                         'listed',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    match /users/{userId}/sessions/{sessionKey} {
+      allow get, list: if isOwner(userId) && isValidId(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidId(sessionKey) &&
+                       isValidSessionRecord(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidId(sessionKey) &&
+                       isValidSessionRecord(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt;
+
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(sessionKey);
+    }
+
+    function isValidGroupCode(code) {
+      return code is string && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidStudyGroup(data, groupCode) {
+      return data.keys().hasAll([
+               'name',
+               'joinCode',
+               'ownerUid',
+               'memberUids',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'name',
+               'joinCode',
+               'ownerUid',
+               'memberUids',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+             data.joinCode is string && data.joinCode == groupCode &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 50 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStudyGroupMember(data, groupCode, userId) {
+      return data.keys().hasAll([
+               'userId',
+               'groupCode',
+               'displayName',
+               'avatarInitials',
+               'avatarColorIndex',
+               'weekFocusMinutes',
+               'todayFocusMinutes',
+               'currentStreakDays',
+               'totalFineRs',
+               'joinedAt',
+               'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId',
+               'groupCode',
+               'displayName',
+               'avatarInitials',
+               'avatarColorIndex',
+               'weekFocusMinutes',
+               'todayFocusMinutes',
+               'currentStreakDays',
+               'totalFineRs',
+               'joinedAt',
+               'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == userId &&
+             data.groupCode is string && data.groupCode == groupCode &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+             data.avatarInitials is string && data.avatarInitials.size() >= 1 && data.avatarInitials.size() <= 2 &&
+             isValidIntRange(data.avatarColorIndex, 0, 7) &&
+             isValidIntRange(data.weekFocusMinutes, 0, 100000) &&
+             isValidIntRange(data.todayFocusMinutes, 0, 1440) &&
+             isValidIntRange(data.currentStreakDays, 0, 3650) &&
+             isValidIntRange(data.totalFineRs, 0, 10000000) &&
+             data.joinedAt is timestamp && data.joinedAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /study_groups/{groupCode} {
+      // Signed-in users with the exact 6-char join code may fetch the group to join.
+      allow get: if isSignedIn() && isValidGroupCode(groupCode);
+
+      // List queries must filter arrayContains memberUids == request.auth.uid.
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidGroupCode(groupCode) &&
+                       isValidStudyGroup(incoming(), groupCode) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().memberUids == [request.auth.uid];
+
+      allow update: if isSignedIn() &&
+                       isValidGroupCode(groupCode) &&
+                       isValidStudyGroup(incoming(), groupCode) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().joinCode == existing().joinCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Owner renaming group
+                         (request.auth.uid == existing().ownerUid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])) ||
+                         // Signed-in user joining themselves
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                          !(request.auth.uid in existing().memberUids) &&
+                          (request.auth.uid in incoming().memberUids) &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1) ||
+                         // Existing member leaving themselves
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                          (request.auth.uid in existing().memberUids) &&
+                          !(request.auth.uid in incoming().memberUids) &&
+                          existing().memberUids.hasAll(incoming().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() - 1)
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidGroupCode(groupCode) &&
+                       request.auth.uid == existing().ownerUid;
+
+      match /members/{userId} {
+        allow get, list: if isSignedIn() && isValidGroupCode(groupCode) && (
+          request.auth.uid == userId ||
+          request.auth.uid in get(/databases/$(database)/documents/study_groups/$(groupCode)).data.memberUids
+        );
+
+        allow create: if isOwner(userId) &&
+                         isValidGroupCode(groupCode) &&
+                         isValidId(userId) &&
+                         isValidStudyGroupMember(incoming(), groupCode, userId) &&
+                         request.auth.uid in getAfter(/databases/$(database)/documents/study_groups/$(groupCode)).data.memberUids;
+
+        allow update: if isOwner(userId) &&
+                         isValidGroupCode(groupCode) &&
+                         isValidId(userId) &&
+                         isValidStudyGroupMember(incoming(), groupCode, userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().groupCode == existing().groupCode &&
+                         incoming().joinedAt == existing().joinedAt;
+
+        allow delete: if isSignedIn() && isValidGroupCode(groupCode) && (
+          request.auth.uid == userId ||
+          request.auth.uid == get(/databases/$(database)/documents/study_groups/$(groupCode)).data.ownerUid
+        );
+      }
+    }
+
+    match /users/{userId}/meta/{docId} {
+      allow get: if isOwner(userId) && isValidId(userId) && docId == 'progress';
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       docId == 'progress' &&
+                       isValidProgressMeta(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       docId == 'progress' &&
+                       isValidProgressMeta(incoming(), userId) &&
+                       incoming().userId == existing().userId;
+
+      allow delete: if isOwner(userId) && isValidId(userId) && docId == 'progress';
+    }
+  }
+}

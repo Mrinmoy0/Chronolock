@@ -1,0 +1,133 @@
+{
+  "entities": {
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public study leaderboard entry owned by an authenticated user. Contains only non-PII display fields and aggregate Pomodoro focus statistics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated owner UID matching the document ID and request.auth.uid." },
+        "displayName": { "type": "string", "description": "Public display name shown on the leaderboard (1-40 characters)." },
+        "avatarInitials": { "type": "string", "description": "1-2 character uppercase initials derived from displayName." },
+        "avatarColorIndex": { "type": "integer", "description": "Palette color index (0-7) for the avatar circle." },
+        "totalFocusMinutes": { "type": "integer", "description": "Total completed focus minutes all-time (0-1000000)." },
+        "weekFocusMinutes": { "type": "integer", "description": "Completed focus minutes in the trailing 7 days (0-100000)." },
+        "todayFocusMinutes": { "type": "integer", "description": "Completed focus minutes today (0-1440)." },
+        "completedSessions": { "type": "integer", "description": "Total completed study sessions (0-100000)." },
+        "currentStreakDays": { "type": "integer", "description": "Current consecutive study day streak (0-3650)." },
+        "punctualityScore": { "type": "integer", "description": "Percentage of sessions completed without ending early (0-100)." },
+        "distractionsBlocked": { "type": "integer", "description": "Total distracting app opens blocked (0-1000000)." },
+        "totalFineRs": { "type": "integer", "description": "Total accumulated fine in rupees (0-10000000)." },
+        "listed": { "type": "boolean", "description": "Whether this entry is visible in authenticated leaderboard queries." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp set with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last sync timestamp set with FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "displayName", "avatarInitials", "avatarColorIndex",
+        "totalFocusMinutes", "weekFocusMinutes", "todayFocusMinutes",
+        "completedSessions", "currentStreakDays", "punctualityScore",
+        "distractionsBlocked", "listed", "createdAt", "updatedAt"
+      ]
+    },
+    "StudySessionRecord": {
+      "title": "StudySessionRecord",
+      "description": "Private day-wise and time-wise study session backup owned exclusively by an authenticated user for reinstall recovery and 1-month expandable history.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID matching path {userId} and request.auth.uid." },
+        "startEpochMs": { "type": "integer", "description": "Session start epoch milliseconds." },
+        "plannedEndEpochMs": { "type": "integer", "description": "Planned end epoch milliseconds." },
+        "actualEndEpochMs": { "type": "integer", "description": "Actual end epoch milliseconds." },
+        "plannedMinutes": { "type": "integer", "description": "Planned duration in minutes (0-180)." },
+        "completedMinutes": { "type": "integer", "description": "Completed duration in minutes (0-180)." },
+        "strictnessName": { "type": "string", "description": "Strictness tier enum name (STANDARD, STRICT, IRONCLAD)." },
+        "statusName": { "type": "string", "description": "Session status enum name (COMPLETED, BROKEN)." },
+        "blockedAttempts": { "type": "integer", "description": "Number of blocked app open attempts during the session." },
+        "roundNumber": { "type": "integer", "description": "Pomodoro round number (1-100)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": [
+        "userId", "startEpochMs", "plannedEndEpochMs", "actualEndEpochMs",
+        "plannedMinutes", "completedMinutes", "strictnessName", "statusName",
+        "blockedAttempts", "roundNumber", "createdAt", "updatedAt"
+      ]
+    },
+    "UserProgressMeta": {
+      "title": "UserProgressMeta",
+      "description": "Private user progress metadata (fines, daily goal, distraction count) backed up for reinstall recovery.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID matching path {userId} and request.auth.uid." },
+        "totalFineRs": { "type": "integer", "description": "Total accumulated fine in rupees (0-10000000)." },
+        "earlyStopFineRs": { "type": "integer", "description": "Early stop fine total in rupees (0-10000000)." },
+        "appPassFineRs": { "type": "integer", "description": "5-min app pass fine total in rupees (0-10000000)." },
+        "dailyGoalMinutes": { "type": "integer", "description": "Daily focus goal in minutes (30-600)." },
+        "totalDistractionsBlocked": { "type": "integer", "description": "Total blocked app opens (0-1000000)." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": [
+        "userId", "totalFineRs", "earlyStopFineRs", "appPassFineRs",
+        "dailyGoalMinutes", "totalDistractionsBlocked", "updatedAt"
+      ]
+    },
+    "StudyGroup": {
+      "title": "StudyGroup",
+      "description": "Private friend challenge study group keyed by a 6-character uppercase alphanumeric join code.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Group display name (1-40 characters)." },
+        "joinCode": { "type": "string", "description": "6-character uppercase alphanumeric join code matching document ID." },
+        "ownerUid": { "type": "string", "description": "UID of the creator." },
+        "memberUids": { "type": "array", "items": { "type": "string" }, "description": "Array of member UIDs (1-50)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Update timestamp." }
+      },
+      "required": ["name", "joinCode", "ownerUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "StudyGroupMember": {
+      "title": "StudyGroupMember",
+      "description": "Member challenge snapshot inside a private study group.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Member UID matching document ID and request.auth.uid." },
+        "groupCode": { "type": "string", "description": "Parent group join code." },
+        "displayName": { "type": "string", "description": "Display name (1-40 characters)." },
+        "avatarInitials": { "type": "string", "description": "1-2 char initials." },
+        "avatarColorIndex": { "type": "integer", "description": "Palette color index (0-7)." },
+        "weekFocusMinutes": { "type": "integer", "description": "Trailing 7-day completed focus minutes." },
+        "todayFocusMinutes": { "type": "integer", "description": "Today's completed focus minutes." },
+        "currentStreakDays": { "type": "integer", "description": "Current streak in days." },
+        "totalFineRs": { "type": "integer", "description": "Current total fine in rupees." },
+        "joinedAt": { "type": "string", "format": "date-time", "description": "Join timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last sync timestamp." }
+      },
+      "required": [
+        "userId", "groupCode", "displayName", "avatarInitials", "avatarColorIndex",
+        "weekFocusMinutes", "todayFocusMinutes", "currentStreakDays", "totalFineRs",
+        "joinedAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/leaderboard_entries/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Global authenticated study leaderboard entries keyed by owner UID."
+    },
+    "/users/{userId}/sessions/{sessionKey}": {
+      "schema": { "$ref": "#/entities/StudySessionRecord" },
+      "description": "Private per-user study session history for reinstall recovery, 7-day rolling totals, and 1-month week-by-week expandable history."
+    },
+    "/users/{userId}/meta/{docId}": {
+      "schema": { "$ref": "#/entities/UserProgressMeta" },
+      "description": "Private per-user progress metadata (docId = 'progress') for restoring fines, goals, and blocked counts after reinstall."
+    },
+    "/study_groups/{groupCode}": {
+      "schema": { "$ref": "#/entities/StudyGroup" },
+      "description": "Private study groups joined with a 6-character code."
+    },
+    "/study_groups/{groupCode}/members/{userId}": {
+      "schema": { "$ref": "#/entities/StudyGroupMember" },
+      "description": "Member standings inside a private study group."
+    }
+  }
+}
